@@ -1,0 +1,155 @@
+
+#include <Zumo32U4.h>
+
+Zumo32U4LineSensors lineSensors;
+Zumo32U4Motors motors;
+Zumo32U4Buzzer buzzer; 
+Zumo32U4OLED oled;
+
+//Different variabels
+bool lineContact = false; // ændres når Zumoen for første gang kommer i kontakt med linjen
+int LEDArray[2]= {ledGreen,ledRed};
+const int threshold = 1500; //thershold for sort linje
+const int speed = 50; //Hastigheden som Zumoen bevæger sig i
+const int turnSpeed = 90; //Hasitgheden nårsumoen drejer
+int stage = 0; //bestemmer hvilket del af programmet vi er ved... findMaze() , followLine() etc.
+
+#define NUM_SENSORS 3
+uint16_t lineSensorValues[NUM_SENSORS];
+
+//Setup funktion
+void setup() {
+  Serial.begin(9600);
+  lineSensors.initThreeSensors();
+  for (int i=0; i<2; i++){
+    pinMode(LEDArray[i], OUTPUT);
+  }
+  countdown();
+}
+
+//RUNNING LOOP
+void loop() {
+ switch(stage) {
+  case 0: findMaze();
+  break;
+  case 1: 
+  oled.print("Following");
+  followLine();
+  break;
+ }
+}
+
+//Function for finding maze 
+void findMaze(){
+ while (lineContact == false){
+    lineSensorReader(); //reads line sesnors values and returns them to serial monitor
+    motors.setSpeeds(speed,speed);
+  }
+  stop();
+  lineFound();
+  forward();
+  delay(1000);
+  turnRight();//turn right when the line is found 
+  delay(500);
+  stage = 1;
+  delay(1000);
+}
+
+//How it reacts when the line is found
+void lineFound() {
+  oled.print("Maze ");
+  oled.gotoXY(0,1);
+  oled.print("Found ");
+  delay(1000);
+  //sound(); 
+  oled.clear();
+}
+
+//Function for following the line (switch 1)
+void followLine(){
+      while (lineSensorValues[2] < threshold){
+        lineSensorReader();  
+        turnToLine();
+      }
+      turnRight(); 
+      lineSensorReader();  
+     }
+
+//Function for linesensor
+void lineSensorReader(){
+   lineSensors.read(lineSensorValues, QTR_EMITTERS_ON); //reads the values from the linsensor
+ 
+  if (lineSensorValues[0] > threshold || lineSensorValues[1] > threshold-500 || lineSensorValues[2] > threshold){
+    lineContact = true;
+  }
+  else {
+    lineContact = false;
+  }
+}
+
+//DIFFERENT FUNCTIONS FOR MOVEMENT
+
+//Function for turning 
+void forward(){
+  motors.setSpeeds(speed,speed);
+}
+
+//Function for stopping 
+void stop(){
+  motors.setSpeeds(0,0);
+}
+
+//Function for following turning towrds the line
+void turnToLine(){
+  motors.setSpeeds(-90, 170);
+  delay(10);
+  stop();
+}
+
+//Function for turning after it hit the line
+void turnRight() {
+  motors.setSpeeds(turnSpeed,-turnSpeed);
+  delay(700);
+  stop();
+}
+
+//Function for the melodi
+void sound(){ 
+   buzzer.playNote(NOTE_E(4), 350, 15);
+    delay(400);
+    buzzer.playNote(NOTE_E(4), 200, 15);
+    delay(200);
+    buzzer.playNote(NOTE_G(4), 400, 15);
+    delay(400);
+    buzzer.playNote(NOTE_E(4), 200, 15);
+    delay(200);
+    buzzer.playNote(NOTE_G(4), 400, 15);
+    delay(400);
+}
+
+//Function for countdown
+void countdown(){
+  for( int i = 0; i < 10; i++){
+    if( i <= 5){
+      ledGreen(1);
+      delay(500);
+      buzzer.playNote(NOTE_E(4), 200, 15);
+      ledGreen(0);
+      delay(500);
+    }
+    else if (i > 5 && i < 9){
+      ledRed(1);
+      delay(500);
+      buzzer.playNote(NOTE_G(4), 400, 15);
+      ledRed(0);
+      delay(500);
+    }
+    else {
+      delay(500);
+      buzzer.playNote(NOTE_G(5), 600, 15);
+      ledRed(1);
+    }
+  }
+  delay(1000);
+  ledRed(0);
+}
